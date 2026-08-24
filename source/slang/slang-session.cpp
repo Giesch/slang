@@ -6,6 +6,7 @@
 #include "core/slang-lz4-compression-system.h"
 #include "core/slang-shared-library.h"
 #include "slang-compiler.h"
+#include "slang-embedded-standard-modules.h"
 #include "slang-mangle.h"
 #include "slang-markdown.h"
 #include "slang-options.h"
@@ -147,6 +148,31 @@ static ComPtr<ISlangBlob> tryLoadStandardModuleFromMonolithicLibrary(String cons
         return ComPtr<ISlangBlob>();
 
     return RawBlob::create(decompressed.getBuffer(), uncompressedSize);
+}
+
+// Load a standard module from the blob embedded in the slang library, if the
+// build embedded one for `moduleName`. Returns nullptr when no module is
+// embedded under that name or when the blob fails to load.
+static RefPtr<Module> tryLoadEmbeddedStandardModule(
+    Linkage* linkage,
+    Name* moduleName,
+    SourceLoc const& requestingLoc,
+    DiagnosticSink* sink)
+{
+    ISlangBlob* blob = slang_getEmbeddedStandardModule(moduleName->text.getBuffer());
+    if (!blob)
+        return nullptr;
+
+    auto pathInfo = PathInfo::makeFromString(moduleName->text + ".slang-module");
+    RefPtr<Module> module = linkage->loadModuleImpl(
+        moduleName,
+        pathInfo,
+        blob,
+        requestingLoc,
+        sink,
+        nullptr,
+        ModuleBlobType::IR);
+    return module;
 }
 
 static SHA1::Digest computeSourceBlobDigest(ISlangBlob* blob)
@@ -2083,6 +2109,13 @@ RefPtr<Module> Linkage::_findOrImportModuleWithoutPolicy(
         {
             return module;
         }
+    }
+
+    // Modules embedded in the slang library take precedence over the on-disk standard
+    // module directory.
+    if (auto embeddedModule = tryLoadEmbeddedStandardModule(this, moduleName, requestingLoc, sink))
+    {
+        return embeddedModule;
     }
 
     auto standardModuleDirPath = getStandardModuleDirPath();

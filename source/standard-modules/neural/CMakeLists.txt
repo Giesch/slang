@@ -82,6 +82,14 @@ add_custom_command(
 add_custom_target(slang-neural-module ALL DEPENDS ${neural_module_file})
 set_target_properties(slang-neural-module PROPERTIES FOLDER generated)
 
+if(SLANG_EMBED_STANDARD_MODULES)
+    slang_add_embedded_standard_module_header(
+        ${neural_module_file}
+        slang-neural-module-generated.h
+        slang-neural-module-header
+    )
+endif()
+
 # Record this module's serialized output in the shared manifest consumed by the
 # optional slang-standard-modules monolithic library.
 list(APPEND SLANG_STANDARD_MODULE_FILES ${neural_module_file})
