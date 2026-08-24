@@ -5,6 +5,7 @@
 #include "core/slang-shared-library.h"
 #include "slang-check-impl.h"
 #include "slang-compiler.h"
+#include "slang-embedded-standard-modules.h"
 #include "slang-lower-to-ir.h"
 #include "slang-mangle.h"
 #include "slang-markdown.h"
@@ -49,6 +50,31 @@ static String findStandardModulePath(String const& stdModuleDirPath, String cons
         return stdModulePath;
 
     return String();
+}
+
+// Load a standard module from the blob embedded in the slang library, if the
+// build embedded one for `moduleName`. Returns nullptr when no module is
+// embedded under that name or when the blob fails to load.
+static RefPtr<Module> tryLoadEmbeddedStandardModule(
+    Linkage* linkage,
+    Name* moduleName,
+    SourceLoc const& requestingLoc,
+    DiagnosticSink* sink)
+{
+    ISlangBlob* blob = slang_getEmbeddedStandardModule(moduleName->text.getBuffer());
+    if (!blob)
+        return nullptr;
+
+    auto pathInfo = PathInfo::makeFromString(moduleName->text + ".slang-module");
+    RefPtr<Module> module = linkage->loadModuleImpl(
+        moduleName,
+        pathInfo,
+        blob,
+        requestingLoc,
+        sink,
+        nullptr,
+        ModuleBlobType::IR);
+    return module;
 }
 
 static SHA1::Digest computeSourceBlobDigest(ISlangBlob* blob)
@@ -1946,7 +1972,13 @@ RefPtr<Module> Linkage::_findOrImportModuleWithoutPolicy(
     }
 
     // Fallback: If the normal search failed, we will just search the whatever modules
-    // from our standard module search path
+    // from our standard module search path. Modules embedded in the slang library
+    // take precedence over the on-disk standard module directory.
+    if (auto embeddedModule = tryLoadEmbeddedStandardModule(this, moduleName, requestingLoc, sink))
+    {
+        return embeddedModule;
+    }
+
     auto standardModuleDirPath = getStandardModuleDirPath();
     if (standardModuleDirPath.getLength() > 0)
     {
