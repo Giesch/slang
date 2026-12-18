@@ -22,6 +22,10 @@
 // clang-format on
 #endif
 
+#ifdef _MSC_VER
+#pragma comment(lib, "Shell32")
+#endif
+
 #if defined(__linux__) || defined(__CYGWIN__) || SLANG_APPLE_FAMILY || SLANG_WASM
 #include <fcntl.h>
 #include <unistd.h>
