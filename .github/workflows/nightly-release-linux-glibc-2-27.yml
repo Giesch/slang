@@ -9,6 +9,7 @@ on:
 name: ubuntu18-gcc11 Release
 jobs:
   build:
+    if: github.repository == 'shader-slang/slang'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5

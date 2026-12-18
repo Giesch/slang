@@ -9,6 +9,7 @@ on:
 name: Linux glibc 2.28 Release
 jobs:
   build:
+    if: github.repository == 'shader-slang/slang'
     strategy:
       matrix:
         include:
